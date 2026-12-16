@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mon service · Bêta 0.3</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+  :root { --em:#0f7a5a; --em-d:#0a5a43; --em-l:#e6f4ef; --ink:#1c2420; --mute:#5d6b65; --line:#dfe7e3; --bg:#f4f7f5; --warn:#c2410c; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #cfd8d4; color: var(--ink); }
+  #app { position: relative; width: 100%; max-width: 430px; height: 100vh; margin: 0 auto; background: var(--bg); overflow: hidden; }
+  .view { position: absolute; inset: 0 0 66px 0; overflow: hidden; }
+  .scroll { height: 100%; overflow: auto; padding: 0 14px 24px; }
+  .hide { display: none !important; }
+
+  /* Accueil */
+  #map { position: absolute; top: 0; left: 0; right: 0; height: 40vh; }
+  .eta { position: absolute; top: calc(40vh - 78px); left: 12px; right: 12px; padding: 12px 14px; z-index: 500; background: rgba(255,255,255,.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 16px; box-shadow: 0 6px 18px rgba(0,0,0,.1); }
+  .panel { position: absolute; left: 0; right: 0; top: 36vh; bottom: 66px; background: var(--bg); border-radius: 26px 26px 0 0; overflow: auto; padding: 14px 14px 24px; box-shadow: 0 -8px 30px rgba(0,0,0,.12); }
+  .tile { background: linear-gradient(135deg, var(--em), var(--em-d)); color: #fff; border-radius: 22px; padding: 16px 18px; box-shadow: 0 10px 24px rgba(10,90,67,.25); }
+  .tile .date { font-size: 26px; font-weight: 800; text-transform: capitalize; letter-spacing: -.4px; line-height: 1.15; }
+  .tile .svc { margin-top: 10px; font-size: 13px; opacity: .9; }
+  .tile .svc b { font-size: 18px; opacity: 1; }
+  .tile .times { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; text-align: center; }
+  .tile .times small { display: block; font-size: 11px; opacity: .8; }
+  .tile .times b { font-size: 20px; }
+  .sechead { display: flex; justify-content: space-between; align-items: center; margin: 16px 2px 8px; }
+  .sechead span { font-size: 12px; text-transform: uppercase; letter-spacing: .7px; color: var(--mute); font-weight: 700; }
+  .plus { width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--em); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
+  .list { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .it { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding: 11px 12px; border-bottom: 1px solid var(--line); align-items: center; cursor: pointer; }
+  .it:last-child { border-bottom: none; }
+  .t { font-weight: 700; font-size: 14px; color: var(--em-d); }
+  .n { font-weight: 700; font-size: 14px; }
+  .s { font-size: 12px; color: var(--mute); }
+  .pill2 { font-size: 11px; padding: 3px 8px; border-radius: 99px; background: var(--em-l); color: var(--em-d); font-weight: 700; white-space: nowrap; }
+  .importbtn { width: 100%; margin-top: 14px; border: 1px dashed var(--em); background: #fff; color: var(--em-d); border-radius: 14px; padding: 13px; font-weight: 700; cursor: pointer; }
+
+  /* Navigation */
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; height: 66px; background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom, 0px); z-index: 700; }
+  .nav button { border: none; background: none; color: var(--mute); font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+  .nav button.on { color: var(--em); font-weight: 700; }
+  .nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Calendrier */
+  .cal-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .cal-head b { text-transform: capitalize; }
+  .mini { border: none; border-radius: 10px; padding: 6px 12px; background: var(--em-l); color: var(--em-d); font-weight: 800; cursor: pointer; font-size: 15px; }
+  .grid7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .dow { font-size: 11px; color: var(--mute); margin-bottom: 4px; }
+  .day { padding: 7px 0; border-radius: 10px; cursor: pointer; border: 1px solid var(--line); background: #fff; font-size: 13px; min-height: 42px; }
+  .day.has { background: var(--em-l); font-weight: 700; }
+  .day.today { border: 2px solid var(--em); }
+  .day.on { background: var(--em); color: #fff; }
+  .day small { display: block; font-size: 10px; color: var(--em-d); }
+  .day.on small { color: #fff; }
+  .field { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 11px; font: inherit; font-size: 14px; background: #fff; }
+  .btn { width: 100%; border: none; border-radius: 12px; padding: 12px; background: var(--em); color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; margin-top: 8px; }
+  .btn.ghost { background: var(--em-l); color: var(--em-d); }
+  .btn.danger { background: #fde7d9; color: #9a3412; }
+  label { display: block; font-size: 12px; color: var(--mute); margin: 10px 0 4px; }
+  select, input, textarea { font: inherit; }
+  .note { font-size: 11px; color: var(--mute); text-align: center; margin: 10px 0; }
+
+  /* Statistiques */
+  .seg { display: flex; background: #e8eeeb; border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+  .seg button { flex: 1; border: none; background: none; padding: 8px 4px; border-radius: 10px; font-size: 13px; color: var(--mute); cursor: pointer; font-weight: 600; }
+  .seg button.on { background: #fff; color: var(--ink); font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  .hero { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
+  .hero small { color: var(--mute); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .kpi { border-radius: 16px; padding: 14px; color: #fff; }
+  .kpi.sc { background: linear-gradient(135deg, #0f7a5a, #14a078); }
+  .kpi.c { background: linear-gradient(135deg, #2f5d7c, #4a8db5); }
+  .kpi.i { background: linear-gradient(135deg, #c2410c, #ea7a3c); }
+  .kpi.t { background: linear-gradient(135deg, #5b5f97, #8a8fd1); }
+  .kpi b { display: block; font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 12px; opacity: .9; }
+  .chart { display: flex; align-items: flex-end; gap: 6px; height: 170px; margin-top: 16px; padding-top: 8px; border-bottom: 1px solid var(--line); }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 100%; width: 100%; justify-content: center; }
+  .bar { width: 45%; max-width: 14px; border-radius: 6px 6px 0 0; height: 0; transition: height .9s cubic-bezier(.2,.8,.2,1); }
+  .bar.sc { background: linear-gradient(#14a078, #0f7a5a); }
+  .bar.c { background: linear-gradient(#5a9cc9, #2f5d7c); }
+  .col small { font-size: 10px; color: var(--mute); margin-top: 4px; white-space: nowrap; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--mute); margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+  .fadein { animation: fade .6s ease both; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* Modale */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: flex-end; justify-content: center; z-index: 900; }
+  .modal.open { display: flex; }
+  .sheet { background: #fff; width: 100%; max-width: 430px; max-height: 90vh; overflow: auto; border-radius: 26px 26px 0 0; padding: 12px 18px calc(env(safe-area-inset-bottom, 0px) + 22px); animation: up .3s ease; }
+  @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .grip { width: 44px; height: 5px; border-radius: 9px; background: #d5dfdb; margin: 0 auto 12px; }
+  .sheet h3 { margin: 0 0 4px; font-size: 19px; }
+  .x { float: right; border: none; background: none; font-size: 26px; color: var(--mute); cursor: pointer; line-height: 1; }
+  .stop { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; align-items: center; }
+  .stop:last-child { border-bottom: none; }
+  .delay { color: var(--warn); font-weight: 800; font-size: 12px; }
+  .comp { display: flex; gap: 3px; height: 30px; margin: 6px 0; flex-wrap: wrap; }
+  .comp div { flex: 1; min-width: 28px; border-radius: 6px; background: #9bb5ab; color: #fff; font-size: 10px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .squares { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .sq { background: var(--em-l); border-radius: 18px; padding: 12px; text-align: center; }
+  .sq small { display: block; color: var(--em-d); font-weight: 700; font-size: 12px; text-transform: uppercase; }
+  .sq input { width: 100%; text-align: center; font-size: 34px; font-weight: 800; border: none; background: transparent; color: var(--em-d); font-variant-numeric: tabular-nums; }
+  .sq .pm { display: flex; gap: 6px; justify-content: center; margin-top: 6px; }
+  .sq .pm button { border: none; border-radius: 10px; width: 40px; height: 32px; background: #fff; color: var(--em-d); font-weight: 800; font-size: 18px; cursor: pointer; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .toast { position: fixed; left: 16px; right: 16px; bottom: 84px; max-width: 398px; margin: 0 auto; background: var(--ink); color: #fff; padding: 11px; border-radius: 12px; font-size: 13px; display: none; text-align: center; z-index: 1000; }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ACCUEIL -->
+  <section class="view" id="v-home">
+    <div id="map"></div>
+    <div class="eta" id="eta"></div>
+    <div class="panel">
+      <div class="tile" id="tile"></div>
+      <div class="sechead">
+        <span>Mes trains</span>
+        <button class="plus" onclick="openAdd()" aria-label="Ajouter un train">+</button>
+      </div>
+      <div class="list" id="h-list"></div>
+      <button class="importbtn" onclick="openImport()">Importer ma fiche de service</button>
+    </div>
+  </section>
+
+  <!-- CALENDRIER -->
+  <section class="view hide" id="v-cal">
+    <div class="scroll">
+      <div style="padding-top:calc(env(safe-area-inset-top,0px) + 16px)"></div>
+      <div class="cal-card">
+        <div class="cal-head">
+          <button class="mini" onclick="moveCal(-1)">‹</button>
+          <b id="cal-title"></b>
+          <button class="mini" onclick="moveCal(1)">›</button>
+        </div>
+        <div class="grid7 dow"><div>L</div><div>M</div><div>M</div><div>J</div><div>V</div><div>S</div><div>D</div></div>
+        <div class="grid7" id="cal-grid"></div>
+      </div>
+      <div class="sechead"><span>Prochains jours de travail</span></div>
+      <div class="list" id="next-days"></div>
+
+      <div class="sechead"><span>Lien iCal</span></div>
+      <div class="cal-card">
+        <input class="field" id="ical-url" placeholder="Coller le lien iCal de ta fiche">
+        <button class="btn" onclick="syncUrl()">Synchroniser</button>
+        <div class="note">Le lien n'est pas enregistré dans la page. Si le navigateur le bloque, utilise l'import de la fiche.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATISTIQUES -->
+  <section class="view hide" id="v-stats">
+    <div class="scroll">
+      <div style="padding-top:calc(env(safe-area-inset-top,0px) + 16px)"></div>
+      <div class="seg">
+        <button data-p="jour" onclick="setPeriod('jour')">Jour</button>
+        <button data-p="semaine" onclick="setPeriod('semaine')">Semaine</button>
+        <button data-p="mois" onclick="setPeriod('mois')">Mois</button>
+        <button data-p="annee" onclick="setPeriod('annee')">Année</button>
+      </div>
+      <div class="hero fadein" id="stats-hero"></div>
+      <div class="hero fadein" style="margin-top:12px">
+        <small id="chart-title">Scans et C170</small>
+        <div class="chart" id="chart"></div>
+        <div class="legend"><span><i style="background:#0f7a5a"></i>Scans</span><span><i style="background:#2f5d7c"></i>C170</span></div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="nav">
+    <button class="on" data-v="home" onclick="setView('home')">
+      <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+    <button data-v="cal" onclick="setView('cal')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Calendrier</button>
+    <button data-v="stats" onclick="setView('stats')">
+      <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistiques</button>
+  </nav>
+
+  <div class="modal" id="modal" onclick="if(event.target.id==='modal')closeModal()">
+    <div class="sheet"><div class="grip"></div><div id="modal-body"></div></div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+/* ---------- Utilitaires ---------- */
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+const isoOf = k => k.slice(0, 4) + '-' + k.slice(4, 6) + '-' + k.slice(6, 8);
+const frDate = k => isoOf(k).split('-').reverse().join('/');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hmOf = t => new Date(Number(t) * 1000).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
+const toMin = s => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
+const durMin = (a, b) => { let d = toMin(b) - toMin(a); return d < 0 ? d + 1440 : d; };
+const fmtDur = m => Math.floor(m / 60) + ' h ' + pad(m % 60);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const hhmm = s => s.slice(0, 2) + ':' + s.slice(2, 4);
+const todayKey = () => keyOf(new Date());
+
+const state = {
+  trains: [],
+  view: 'home',
+  calMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  calDay: null,
+  period: 'jour',
+  addTemp: null
+};
+
+function trainsOn(key) { return state.trains.filter(t => t.d === key).sort((a, b) => a.h.localeCompare(b.h)); }
+function findTrain(id) { return state.trains.find(t => t.id === id); }
+
+/* ---------- Carte ---------- */
+const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([50.85, 4.36], 8);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+const routes = L.layerGroup().addTo(map);
+
+function drawToday() {
+  routes.clearLayers();
+  const pts = [];
+  const colors = ['#0f7a5a', '#2f5d7c', '#8a6d3b', '#c2410c'];
+  trainsOn(todayKey()).forEach((t, idx) => {
+    if (!t.stops) return;
+    const line = t.stops.filter(s => s.lat && s.lon).map(s => [s.lat, s.lon]);
+    if (line.length < 2) return;
+    L.polyline(line, { color: colors[idx % colors.length], weight: 5, opacity: .85 }).addTo(routes);
+    line.forEach(p => pts.push(p));
+  });
+  if (pts.length) map.fitBounds(pts, { padding: [30, 30] });
+}
+
+/* ---------- Navigation ---------- */
+function setView(v) {
+  state.view = v;
+  ['home', 'cal', 'stats'].forEach(x => document.getElementById('v-' + x).classList.toggle('hide', x !== v));
+  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'home') setTimeout(() => { map.invalidateSize(); drawToday(); }, 50);
+  if (v === 'stats') renderStats();
+  if (v === 'cal') renderCal();
+}
+
+/* ---------- Accueil ---------- */
+function renderHome() {
+  const key = todayKey();
+  const list = trainsOn(key);
+  const start = list.length ? list[0].h : '—';
+  const ends = list.map(t => t.e).filter(Boolean).sort();
+  const end = ends.length ? ends[ends.length - 1] : '—';
+  const amp = (list.length && ends.length && start !== '--:--') ? fmtDur(durMin(start, end)) : '—';
+  const svc = list.length ? list[0].n : '—';
+  const dateTxt = new Date().toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  document.getElementById('tile').innerHTML = `
+    <div class="date">${esc(dateTxt)}</div>
+    <div class="svc">Numéro de service <b>${esc(svc)}</b></div>
+    <div class="times">
+      <div><small>Début</small><b>${esc(start)}</b></div>
+      <div><small>Fin</small><b>${esc(end)}</b></div>
+      <div><small>Amplitude</small><b>${amp}</b></div>
+    </div>`;
+
+  document.getElementById('h-list').innerHTML = list.map(t => `
+    <div class="it" onclick="openTrain('${t.id}')">
+      <div class="t">${esc(t.h)}</div>
+      <div>
+        <div class="n">${esc(t.n)}</div>
+        <div class="s">${esc(t.r)}</div>
+      </div>
+      <span class="pill2">${esc(t.role)}</span>
+    </div>`).join('') || '<div class="it"><div class="s">Aucun train aujourd\'hui. Touche le + pour en ajouter.</div></div>';
+
+  // Bandeau : prochain arrêt du premier train du jour encore à venir
+  const nowSec = Date.now() / 1000;
+  let next = null, nextTrain = null;
+  list.forEach(t => {
+    if (!t.stops || next) return;
+    const s = t.stops.find(x => Number(x.time) > nowSec);
+    if (s) { next = s; nextTrain = t; }
+  });
+  document.getElementById('eta').innerHTML = next
+    ? `<div style="font-size:12px;color:var(--mute)">Prochain arrêt · ${esc(nextTrain.n)}</div>
+       <div style="font-size:19px;font-weight:800">${esc(next.station)}</div>
+       <div style="font-size:13px;color:var(--mute)">à ${hmOf(next.time)}${next.delay > 0 ? ' · <span class="delay">+' + Math.round(next.delay / 60) + ' min</span>' : ''}</div>`
+    : `<div style="font-size:12px;color:var(--mute)">Prochain arrêt</div>
+       <div style="font-size:17px;font-weight:700">Aucun train en cours</div>`;
+}
+
+function renderAll() {
+  renderHome();
+  if (state.view === 'cal') renderCal();
+  if (state.view === 'stats') renderStats();
+  drawToday();
+}
+
+/* ---------- Ajout manuel d'un train ---------- */
+function openAdd() {
+  state.addTemp = null;
+  openModal(`
+    <button class="x" onclick="closeModal()">×</button>
+    <h3>Ajouter un train</h3>
+    <label>Numéro du train</label>
+    <div class="row2" style="grid-template-columns:1fr auto">
+      <input class="field" id="add-n" placeholder="ex. IC2534" autocomplete="off">
+      <button class="btn" style="margin:0;width:auto;padding:0 16px" onclick="searchTrain()">Rechercher</button>
+    </div>
+    <div id="add-form"></div>`);
+}
+
+async function searchTrain() {
+  const id = document.getElementById('add-n').value.trim().toUpperCase().replace(/\s+/g, '');
+  const box = document.getElementById('add-form');
+  if (!id) { toast('Tape un numéro de train'); return; }
+  box.innerHTML = '<div class="note">Recherche de ' + esc(id) + '…</div>';
+  const stops = await fetchStops(id);
+  if (!stops) { box.innerHTML = '<div class="note">Train introuvable dans iRail. Vérifie le numéro (ex. IC2534).</div>'; return; }
+  state.addTemp = { n: id, stops };
+  const opts = stops.map((s, i) => `<option value="${i}">${hmOf(s.time)} · ${esc(s.station)}</option>`).join('');
+  box.innerHTML = `
+    <label>Je monte à</label>
+    <select class="field" id="add-from">${opts}</select>
+    <label>Je descends à</label>
+    <select class="field" id="add-to">${opts.replace('<option value="' + (stops.length - 1) + '">', '<option value="' + (stops.length - 1) + '" selected>')}</select>
+    <label>Ma fonction</label>
+    <select class="field" id="add-role"><option>Chef de bord</option><option>Tico</option><option>Assist</option><option>HLP</option></select>
+    <label>Date</label>
+    <input type="date" class="field" id="add-date" value="${isoOf(todayKey())}">
+    <button class="btn" onclick="saveTrain()">Enregistrer</button>`;
+}
+
+function saveTrain() {
+  const tmp = state.addTemp;
+  if (!tmp) return;
+  const from = Number(document.getElementById('add-from').value);
+  const to = Number(document.getElementById('add-to').value);
+  if (to < from) { toast('La descente doit être après la montée'); return; }
+  const part = tmp.stops.slice(from, to + 1);
+  const d = document.getElementById('add-date').value.replace(/-/g, '') || todayKey();
+  state.trains.push({
+    id: uid(), d, n: tmp.n,
+    h: hmOf(part[0].time), e: hmOf(part[part.length - 1].time),
+    r: part[0].station + ' → ' + part[part.length - 1].station,
+    role: document.getElementById('add-role').value,
+    stops: part, comp: '', scans: 0, c170: 0, inc: []
+  });
+  closeModal();
+  renderAll();
+  toast('Train enregistré');
+}
+
+/* Récupère les arrêts et le temps réel depuis iRail */
+async function fetchStops(id) {
+  try {
+    const res = await fetch('https://api.irail.be/vehicle/?id=BE.NMBS.' + encodeURIComponent(id) + '&format=json&lang=fr');
+    if (!res.ok) return null;
+    const j = await res.json();
+    const raw = [].concat((j.stops && j.stops.stop) || []);
+    if (!raw.length) return null;
+    return raw.map(s => ({
+      station: s.station || (s.stationinfo && s.stationinfo.standardname) || '',
+      time: s.time,
+      platform: s.platform,
+      delay: Number(s.delay || 0),
+      lat: s.stationinfo ? Number(s.stationinfo.locationY) : null,
+      lon: s.stationinfo ? Number(s.stationinfo.locationX) : null
+    }));
+  } catch (e) {
+    return null;
+  }
+}
+
+/* Met à jour le temps réel d'un train déjà enregistré */
+async function refreshTrain(id) {
+  const t = findTrain(id);
+  if (!t || !/\d/.test(t.n)) { toast('Pas de temps réel pour ce service'); return; }
+  const fresh = await fetchStops(t.n.replace(/\s+/g, ''));
+  if (!fresh) { toast('Temps réel indisponible'); return; }
+  // Garde seulement la partie du trajet enregistrée (par nom de gare)
+  const names = t.stops ? t.stops.map(s => s.station) : [];
+  const from = fresh.findIndex(s => s.station === names[0]);
+  const to = fresh.findIndex(s => s.station === names[names.length - 1]);
+  if (from >= 0 && to >= from) t.stops = fresh.slice(from, to + 1);
+  renderAll();
+  openTrain(id);
+  toast('Temps réel mis à jour');
+}
+
+/* ---------- Détail d'un train ---------- */
+function openTrain(id) {
+  if (findTrain(id) && !findTrain(id).compTried) loadComp(id);
+  const t = findTrain(id);
+  if (!t) return;
+  const stops = t.stops
+    ? t.stops.map(s => `
+        <div class="stop">
+          <b>${hmOf(s.time)}</b>
+          <span>${esc(s.station)}${s.platform ? ' <span class="s">· voie ' + esc(s.platform) + '</span>' : ''}</span>
+          ${s.delay > 0 ? '<span class="delay">+' + Math.round(s.delay / 60) + ' min</span>' : '<span></span>'}
+        </div>`).join('')
+    : '<div class="s">Pas d\'arrêts pour ce service (import de fiche).</div>';
+
+  const comp = t.comp
+    ? '<div class="comp">' + t.comp.split(/\s+/).filter(Boolean).map(x => '<div>' + esc(x) + '</div>').join('') + '</div>'
+    : '<div class="s">Compo non renseignée. Ajoute-la ci-dessous (ex. HLE M7 M7 B M7 HLE).</div>';
+
+  openModal(`
+    <button class="x" onclick="closeModal()">×</button>
+    <h3>${esc(t.n)} · ${esc(t.role)}</h3>
+    <div class="s">${frDate(t.d)} · ${esc(t.h)}${t.e ? ' → ' + esc(t.e) : ''}</div>
+
+    <div class="sechead" style="margin:14px 0 4px"><span>Arrêts et voies</span></div>
+    <div>${stops}</div>
+    ${t.stops ? '<button class="btn ghost" onclick="refreshTrain(\'' + t.id + '\')">Actualiser le temps réel</button>' : ''}
+
+    <div class="sechead" style="margin:16px 0 4px"><span>Composition</span></div>
+    ${t.units ? unitsHtml(t.units) : comp}
+    <input class="field" id="comp-in" value="${esc(t.comp)}" placeholder="ex. HLE M7 M7 B M7 HLE" onchange="setComp('${t.id}', this.value)">
+
+    <div class="squares">
+      <div class="sq">
+        <small>Scans</small>
+        <input type="number" min="0" value="${t.scans}" onchange="setCount('${t.id}','scans',this.value)">
+        <div class="pm"><button onclick="bump('${t.id}','scans',-1)">−</button><button onclick="bump('${t.id}','scans',1)">+</button></div>
+      </div>
+      <div class="sq">
+        <small>C170</small>
+        <input type="number" min="0" value="${t.c170}" onchange="setCount('${t.id}','c170',this.value)">
+        <div class="pm"><button onclick="bump('${t.id}','c170',-1)">−</button><button onclick="bump('${t.id}','c170',1)">+</button></div>
+      </div>
+    </div>
+
+    <div class="sechead" style="margin:16px 0 4px"><span>Incidents</span></div>
+    ${t.inc.length ? t.inc.map(i => `<div class="stop"><b>${esc(i.h)}</b><span>${esc(i.type)} · ${esc(i.g)}${i.n ? ' — ' + esc(i.n) : ''}</span><span></span></div>`).join('') : '<div class="s">Aucun incident sur ce train</div>'}
+    <button class="btn ghost" onclick="openInc('${t.id}')">Signaler un incident</button>
+    <button class="btn danger" onclick="delTrain('${t.id}')">Supprimer ce train</button>`);
+}
+
+/* Composition réelle via iRail (/v1/composition) */
+async function loadComp(id) {
+  const t = findTrain(id);
+  if (!t || t.compTried) return;
+  t.compTried = true;
+  const num = t.n.replace(/\s+/g, '').toUpperCase();
+  try {
+    const r = await fetch('https://api.irail.be/v1/composition/?format=json&lang=fr&id=' + encodeURIComponent(num));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const raw = [].concat((((j.composition || {}).units || {}).unit) || []);
+    if (!raw.length) return;
+    t.units = raw.map(u => ({
+      name: u.materialSubTypeName || (u.materialType && u.materialType.sub_type) || u.materialNumber || '?',
+      len: Number(u.lengthInMeter) || 10,
+      seats: (Number(u.seatsFirstClass) || 0) + (Number(u.seatsSecondClass) || 0)
+    }));
+    if (document.getElementById('modal').classList.contains('open')) openTrain(id);
+  } catch (e) {
+    // Pas de composition pour ce train : la saisie manuelle reste disponible
+  }
+}
+
+function unitsHtml(units) {
+  if (!units.length) return '<div class="s">Composition non disponible pour ce train.</div>';
+  const total = units.reduce((a, u) => a + u.len, 0);
+  const seats = units.reduce((a, u) => a + u.seats, 0);
+  return '<div class="comp">' + units.map(u =>
+    `<div style="flex:${Math.max(u.len, 3)} 1 0" title="${esc(u.name)}">${esc(u.name.split(' ')[0])}</div>`
+  ).join('') + '</div><div class="s">' + units.length + ' élément(s) · ' + Math.round(total) + ' m · ' + seats + ' places assises</div>';
+}
+
+function setComp(id, val) {
+  const t = findTrain(id);
+  if (t) { t.comp = val.trim(); openTrain(id); }
+}
+
+function setCount(id, k, v) {
+  const t = findTrain(id);
+  if (!t) return;
+  t[k] = Math.max(0, parseInt(v, 10) || 0);
+  renderAll();
+  openTrain(id);
+}
+
+function bump(id, k, delta) {
+  const t = findTrain(id);
+  if (!t) return;
+  t[k] = Math.max(0, t[k] + delta);
+  renderAll();
+  openTrain(id);
+}
+
+function delTrain(id) {
+  state.trains = state.trains.filter(t => t.id !== id);
+  closeModal();
+  renderAll();
+  toast('Train supprimé');
+}
+
+/* ---------- Incidents ---------- */
+function openInc(id) {
+  openModal(`
+    <button class="x" onclick="openTrain('${id}')">×</button>
+    <h3>Signaler un incident</h3>
+    <label>Type</label>
+    <select class="field" id="i-t"><option>Agression</option><option>Menace</option><option>Vandalisme</option><option>Malaise voyageur</option><option>Fraude</option><option>Autre</option></select>
+    <label>Gare / voiture</label>
+    <input class="field" id="i-g" placeholder="ex. Namur · voiture 3">
+    <label>Note (sans données personnelles)</label>
+    <textarea class="field" id="i-n" rows="3" placeholder="Faits, heure, suite donnée…"></textarea>
+    <button class="btn" onclick="saveInc('${id}')">Enregistrer</button>`);
+}
+
+function saveInc(id) {
+  const t = findTrain(id);
+  if (!t) return;
+  t.inc.push({
+    h: new Date().toTimeString().slice(0, 5),
+    type: document.getElementById('i-t').value,
+    g: document.getElementById('i-g').value.trim() || 'Lieu non précisé',
+    n: document.getElementById('i-n').value.trim()
+  });
+  renderAll();
+  openTrain(id);
+  toast('Incident enregistré');
+}
+
+/* ---------- Calendrier ---------- */
+function moveCal(delta) {
+  state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth() + delta, 1);
+  state.calDay = null;
+  renderCal();
+}
+
+function pickCalDay(key) {
+  state.calDay = key;
+  renderCal();
+}
+
+function renderCal() {
+  const m = state.calMonth;
+  const y = m.getFullYear(), mo = m.getMonth();
+  document.getElementById('cal-title').textContent = m.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' });
+  const offset = (m.getDay() + 6) % 7;
+  const days = new Date(y, mo + 1, 0).getDate();
+  const counts = {};
+  state.trains.forEach(t => { counts[t.d] = (counts[t.d] || 0) + 1; });
+  const today = todayKey();
+
+  let cells = '';
+  for (let i = 0; i < offset; i++) cells += '<div></div>';
+  for (let d = 1; d <= days; d++) {
+    const key = y + pad(mo + 1) + pad(d);
+    const c = counts[key] || 0;
+    cells += `<div class="day ${c ? 'has' : ''} ${key === today ? 'today' : ''} ${state.calDay === key ? 'on' : ''}" onclick="pickCalDay('${key}')">${d}${c ? '<small>' + c + '</small>' : ''}</div>`;
+  }
+  document.getElementById('cal-grid').innerHTML = cells;
+
+  // Prochains jours de travail (à partir d'aujourd'hui)
+  const upcoming = [...new Set(state.trains.map(t => t.d))].filter(k => k >= today).sort().slice(0, 8);
+  document.getElementById('next-days').innerHTML = upcoming.map(k => {
+    const list = trainsOn(k);
+    const first = list[0], last = list[list.length - 1];
+    const dt = new Date(isoOf(k) + 'T12:00:00').toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
+    return `<div class="it" onclick="pickCalDay('${k}')">
+      <div class="t" style="font-size:12px">${esc(dt)}</div>
+      <div><div class="n">${esc(first.n)}${list.length > 1 ? ' + ' + (list.length - 1) : ''}</div><div class="s">${esc(first.h)}${last.e ? ' → ' + esc(last.e) : ''}</div></div>
+      <span class="pill2">${esc(first.role)}</span>
+    </div>`;
+  }).join('') || '<div class="it"><div class="s">Aucun jour de travail à venir. Importe ta fiche.</div></div>';
+}
+
+/* ---------- Statistiques ---------- */
+function setPeriod(p) {
+  state.period = p;
+  renderStats();
+}
+
+function periodRange() {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  if (state.period === 'jour') {
+    return { label: 'Aujourd\'hui', keys: [todayKey()], bars: 'jour' };
+  }
+  if (state.period === 'semaine') {
+    const offset = (now.getDay() + 6) % 7;
+    const monday = new Date(y, m, now.getDate() - offset);
+    const keys = [];
+    for (let i = 0; i < 7; i++) keys.push(keyOf(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)));
+    return { label: 'Cette semaine', keys, bars: 'jours' };
+  }
+  if (state.period === 'mois') {
+    const days = new Date(y, m + 1, 0).getDate();
+    const keys = [];
+    for (let d = 1; d <= days; d++) keys.push(y + pad(m + 1) + pad(d));
+    return { label: 'Ce mois-ci', keys, bars: 'jours' };
+  }
+  // année : une barre par mois
+  return { label: 'Cette année', year: String(y), bars: 'mois' };
+}
+
+function renderStats() {
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.p === state.period));
+  const r = periodRange();
+  let list;
+  if (r.keys) list = state.trains.filter(t => r.keys.includes(t.d));
+  else list = state.trains.filter(t => t.d.slice(0, 4) === r.year);
+
+  const scans = list.reduce((a, t) => a + t.scans, 0);
+  const c170 = list.reduce((a, t) => a + t.c170, 0);
+  const inc = list.reduce((a, t) => a + t.inc.length, 0);
+  const minutes = list.reduce((a, t) => a + (t.h !== '--:--' && t.e ? durMin(t.h, t.e) : 0), 0);
+
+  document.getElementById('stats-hero').innerHTML = `
+    <small>${r.label}</small>
+    <div class="kpis">
+      <div class="kpi sc"><span>Scans</span><b data-count="${scans}">0</b></div>
+      <div class="kpi c"><span>C170</span><b data-count="${c170}">0</b></div>
+      <div class="kpi i"><span>Incidents</span><b data-count="${inc}">0</b></div>
+      <div class="kpi t"><span>Trains · ${fmtDur(minutes)}</span><b data-count="${list.length}">0</b></div>
+    </div>`;
+  document.querySelectorAll('#stats-hero [data-count]').forEach(el => countUp(el, Number(el.dataset.count)));
+
+  // Barres
+  let cols;
+  if (r.bars === 'mois') {
+    cols = [];
+    for (let mi = 0; mi < 12; mi++) {
+      const prefix = r.year + pad(mi + 1);
+      const sub = list.filter(t => t.d.slice(0, 6) === prefix);
+      cols.push({ label: new Date(Number(r.year), mi, 1).toLocaleDateString('fr-BE', { month: 'short' }), sc: sub.reduce((a, t) => a + t.scans, 0), c: sub.reduce((a, t) => a + t.c170, 0) });
+    }
+    document.getElementById('chart-title').textContent = 'Par mois · ' + r.year;
+  } else if (r.keys.length === 1) {
+    cols = [{ label: 'Jour', sc: scans, c: c170 }];
+    document.getElementById('chart-title').textContent = 'Aujourd\'hui';
+  } else {
+    cols = r.keys.map(k => {
+      const sub = list.filter(t => t.d === k);
+      return { label: String(Number(k.slice(6, 8))), sc: sub.reduce((a, t) => a + t.scans, 0), c: sub.reduce((a, t) => a + t.c170, 0) };
+    });
+    document.getElementById('chart-title').textContent = 'Par jour';
+  }
+  const max = Math.max(1, ...cols.map(c => Math.max(c.sc, c.c)));
+  const chart = document.getElementById('chart');
+  chart.innerHTML = cols.map(c => `
+    <div class="col">
+      <div class="bars" style="height:100%">
+        <div class="bar sc" data-h="${(c.sc / max) * 100}"></div>
+        <div class="bar c" data-h="${(c.c / max) * 100}"></div>
+      </div>
+      <small>${esc(c.label)}</small>
+    </div>`).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    chart.querySelectorAll('.bar').forEach(b => { b.style.height = Math.max(2, Number(b.dataset.h)) + '%'; });
+  }));
+}
+
+function countUp(el, to) {
+  const dur = 800;
+  let start = null;
+  const step = ts => {
+    if (start === null) start = ts;
+    const p = Math.min((ts - start) / dur, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(to * eased);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* ---------- Import (fiche de service / calendrier) ---------- */
+function openImport() {
+  openModal(`
+    <button class="x" onclick="closeModal()">×</button>
+    <h3>Importer ma fiche de service</h3>
+    <div class="note" style="text-align:left;margin:4px 0 8px">Copie le texte du calendrier depuis Safari et colle-le ici, ou choisis le fichier .ics.</div>
+    <textarea class="field" id="ics-paste" rows="5" placeholder="BEGIN:VCALENDAR…"></textarea>
+    <button class="btn" onclick="importPaste()">Importer le texte collé</button>
+    <label>Ou un fichier .ics</label>
+    <input type="file" accept=".ics,text/calendar" class="field" onchange="importFile(this.files[0])">`);
+}
+
+function parseIcs(txt) {
+  const flat = txt.replace(/\r?\n[ \t]?/g, ' ');
+  const blocks = flat.split('BEGIN:VEVENT').slice(1);
+  let added = 0;
+  blocks.forEach(b => {
+    const ev = b.split('END:VEVENT')[0];
+    const ds = ev.match(/DTSTART[^:\s]*:(\d{8})T?(\d{4})?/);
+    if (!ds) return;
+    const de = ev.match(/DTEND[^:\s]*:\d{8}T?(\d{4})?/);
+    const sumM = ev.match(/SUMMARY:(.*?)(?=\s(?:DESCRIPTION|LOCATION|UID|URL|DTEND|DTSTART):|$)/);
+    const sum = sumM ? sumM[1].trim() : '';
+    const bracket = sum.match(/\[([^\]]+)\]/);
+    const range = sum.match(/\((\d{2}:\d{2})-(\d{2}:\d{2})\)/);
+    const hh = ds[2] || '0000';
+    state.trains.push({
+      id: uid(), d: ds[1],
+      h: range ? range[1] : hhmm(hh),
+      e: range ? range[2] : (de && de[1] ? hhmm(de[1]) : ''),
+      n: bracket ? bracket[1].trim() : (sum || 'Service'),
+      r: '',
+      role: /^ti?co/i.test(sum) ? 'Tico' : (/^assist/i.test(sum) ? 'Assist' : 'Service'),
+      stops: null, comp: '', scans: 0, c170: 0, inc: []
+    });
+    added++;
+  });
+  closeModal();
+  renderAll();
+  toast(added + ' service(s) importé(s)');
+}
+
+function importPaste() {
+  const txt = document.getElementById('ics-paste').value.trim();
+  if (!/BEGIN:VEVENT/i.test(txt)) { toast('Ce texte ne contient pas d\'événements. Recopie la page complète.'); return; }
+  parseIcs(txt);
+}
+
+function importFile(file) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => parseIcs(r.result);
+  r.readAsText(file);
+}
+
+async function syncUrl() {
+  const u = document.getElementById('ical-url').value.trim();
+  if (!u) { toast('Colle d\'abord le lien iCal'); return; }
+  try {
+    const r = await fetch(u);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    parseIcs(await r.text());
+    document.getElementById('ical-url').value = '';
+  } catch (e) {
+    toast('Le navigateur bloque ce lien. Utilise « Importer ma fiche de service ».');
+  }
+}
+
+/* ---------- Modale & divers ---------- */
+function openModal(html) {
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+}
+function toast(t) {
+  const e = document.getElementById('toast');
+  e.textContent = t;
+  e.classList.add('show');
+  clearTimeout(window._t);
+  window._t = setTimeout(() => e.classList.remove('show'), 2000);
+}
+
+renderAll();
+setView('home');
+</script>
+</body>
+</html>
