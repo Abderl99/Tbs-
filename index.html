@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mon service · Bêta 0.1</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+  :root { --em:#0f7a5a; --em-d:#0a5a43; --em-l:#e6f4ef; --ink:#1c2420; --mute:#5d6b65; --line:#dfe7e3; --bg:#f4f7f5; --warn:#c2410c; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #cfd8d4; color: var(--ink); }
+  #app { position: relative; width: 100%; max-width: 430px; height: 100vh; margin: 0 auto; overflow: hidden; background: var(--bg); }
+  #map { position: absolute; top: 0; left: 0; right: 0; height: 38vh; }
+  .glass { background: rgba(255,255,255,.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.6); border-radius: 16px; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+  .top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; z-index: 500; }
+  .pill { padding: 9px 14px; font-weight: 700; color: var(--em-d); font-size: 14px; }
+  .round { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--em-d); cursor: pointer; }
+  .eta { position: absolute; top: calc(38vh - 84px); left: 12px; right: 12px; padding: 12px 14px; z-index: 500; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 34vh; background: #fff; border-radius: 28px 28px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.12); display: flex; flex-direction: column; z-index: 600; }
+  .grip { width: 44px; height: 5px; border-radius: 9px; background: #d5dfdb; margin: 10px auto 8px; }
+  .seg { display: flex; background: #e8eeeb; border-radius: 11px; padding: 3px; margin: 0 16px 10px; }
+  .seg button { flex: 1; border: none; background: none; padding: 7px; border-radius: 9px; font-size: 13px; color: var(--mute); cursor: pointer; }
+  .seg button.on { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .scr { flex: 1; overflow: auto; padding: 0 16px 96px; }
+  .sec { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .7px; color: var(--mute); }
+  .list { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .it { display: grid; grid-template-columns: 50px 1fr auto; gap: 10px; padding: 11px 12px; border-bottom: 1px solid var(--line); align-items: center; }
+  .it:last-child { border-bottom: none; }
+  .it.now { background: var(--em-l); }
+  .it.sel { outline: 2px solid var(--em); outline-offset: -2px; }
+  .t { font-weight: 700; font-size: 14px; color: var(--em-d); }
+  .n { font-weight: 600; font-size: 14px; }
+  .s { font-size: 12px; color: var(--mute); }
+  .pill2 { font-size: 11px; padding: 3px 8px; border-radius: 99px; background: var(--em-l); color: var(--em-d); font-weight: 600; white-space: nowrap; }
+  .pill2.w { background: #fde7d9; color: #9a3412; }
+  .mini { border: none; border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 700; background: var(--em); color: #fff; cursor: pointer; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 14px); display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; z-index: 700; }
+  .bar button { border: none; border-radius: 12px; padding: 11px 6px; font-size: 13px; font-weight: 600; background: var(--em-l); color: var(--em-d); cursor: pointer; }
+  .bar button.p { background: var(--em); color: #fff; }
+  .form { display: none; background: #f6faf8; border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 10px; }
+  .form.open { display: block; }
+  .form label { display: block; font-size: 12px; color: var(--mute); margin-bottom: 8px; }
+  .form input, .form select, .form textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px; font: inherit; font-size: 13px; margin-top: 4px; background: #fff; }
+  .go { width: 100%; border: none; border-radius: 10px; padding: 10px; background: var(--em); color: #fff; font-weight: 700; cursor: pointer; margin-top: 4px; }
+  .stopsbox { font-size: 12px; color: var(--mute); margin: -2px 0 8px; line-height: 1.6; }
+  .stopsbox label { display: flex; gap: 6px; align-items: center; margin: 2px 0; color: var(--ink); }
+  .stopsbox input { width: auto; margin: 0; }
+  .note { font-size: 11px; color: var(--mute); text-align: center; margin: 8px 0; }
+  .toast { position: absolute; left: 16px; right: 16px; bottom: 120px; background: var(--ink); color: #fff; padding: 10px; border-radius: 12px; font-size: 13px; display: none; text-align: center; z-index: 800; }
+  .toast.show { display: block; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+
+  <div class="top">
+    <div class="glass round" onclick="toast('Menu : bientôt')">☰</div>
+    <div class="glass pill">Bêta 0.1</div>
+    <div class="glass round" onclick="openForm('addf')">+</div>
+  </div>
+
+  <div class="glass eta" id="eta">
+    <div style="font-size:12px;color:var(--mute)">Prochain arrêt</div>
+    <div style="font-size:18px;font-weight:700" id="eta-stop">Aucun train en cours</div>
+    <div style="font-size:13px;color:var(--mute);margin-top:2px" id="eta-sub">Encode un train ou importe ta fiche</div>
+  </div>
+
+  <div class="sheet">
+    <div class="grip"></div>
+    <div class="seg">
+      <button class="on" onclick="seg(this,'jour')">Jour</button>
+      <button onclick="seg(this,'semaine')">Semaine</button>
+      <button onclick="seg(this,'mois')">Mois</button>
+    </div>
+    <div class="scr">
+      <div id="monthBox" class="hide"></div>
+      <div class="sec">Trains</div>
+      <div class="list" id="trains"></div>
+
+      <div class="form" id="addf">
+        <label>Numéro du train<input id="a-n" placeholder="ex. IC2534" onchange="lookupTrain()"></label>
+        <div class="stopsbox" id="stops"></div>
+        <label>Trajet<input id="a-r" placeholder="ex. Bruxelles-Midi → Namur"></label>
+        <label>Heure<input type="time" id="a-h"></label>
+        <label>Rôle
+          <select id="a-role"><option>Chef de bord</option><option>Tico</option><option>Assist</option><option>HLP</option></select>
+        </label>
+        <button class="go" onclick="addTrain()">Ajouter le train</button>
+      </div>
+
+      <div class="sec">Incidents</div>
+      <div class="list" id="incs"></div>
+
+      <div class="form" id="incf">
+        <label>Type
+          <select id="i-t"><option>Agression</option><option>Menace</option><option>Vandalisme</option><option>Malaise voyageur</option><option>Fraude</option><option>Autre</option></select>
+        </label>
+        <label>Gare / voiture<input id="i-g" placeholder="ex. Namur · voiture 3"></label>
+        <label>Note (sans données personnelles)<textarea id="i-n" rows="3" placeholder="Faits, heure, suite donnée…"></textarea></label>
+        <button class="go" onclick="addInc()">Enregistrer l'incident</button>
+      </div>
+
+      <div class="sec">Stats · tous les trains</div>
+      <div class="list" id="counts"></div>
+
+      <div class="sec">Importer ta fiche ou ton calendrier</div>
+      <input id="ics-url" placeholder="Coller le lien du calendrier" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit;font-size:13px;margin-bottom:6px">
+      <button class="go" onclick="importUrl()" style="margin-bottom:10px">Importer le lien</button>
+      <div style="font-size:12px;color:var(--mute);margin-bottom:6px">Ou colle ici le texte copié depuis le calendrier :</div>
+      <textarea id="ics-paste" rows="4" placeholder="Colle le contenu ici (BEGIN:VCALENDAR…)" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit;font-size:12px;margin-bottom:6px"></textarea>
+      <button class="go" onclick="importPaste()" style="margin-bottom:10px">Importer le texte collé</button>
+      <div style="font-size:12px;color:var(--mute);margin-bottom:6px">Ou un fichier (.ics ou .pdf) :</div>
+      <input type="file" accept=".ics,.pdf,text/calendar,application/pdf" id="ics" onchange="importFile(this.files[0])" style="font-size:13px;width:100%">
+      <p class="note">Les fichiers restent sur ton appareil. Bêta : vérifie toujours les horaires sur ta fiche officielle. Rien n'est sauvegardé pour l'instant.</p>
+    </div>
+    <div class="bar">
+      <button onclick="openForm('incf')">Signaler</button>
+      <button onclick="scan('scans')">+1 scan</button>
+      <button class="p" onclick="openForm('addf')">Encoder un train</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+if (window.pdfjsLib) { pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; }
+
+const state = {
+  trains: [
+    { h: '06:12', n: 'L 5412', r: 'Nivelles → Bruxelles-Midi', role: 'Tico', scans: 0, c170: 0 },
+    { h: '07:31', n: 'S 81', r: 'Bruxelles-Central → Mons', role: 'Assist', scans: 0, c170: 0 },
+    { h: '19:58', n: 'IC 2534', r: 'Bruxelles-Midi → Namur', role: 'Chef de bord', now: true, scans: 0, c170: 0 }
+  ],
+  incidents: [],
+  sel: null
+};
+let pendingStops = null;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hmOf = t => new Date(Number(t) * 1000).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
+
+/* ---------- Carte ---------- */
+const map = L.map('map', { zoomControl: false }).setView([50.85, 4.36], 8);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+const routeLayer = L.layerGroup().addTo(map);
+
+function drawStops(stops) {
+  routeLayer.clearLayers();
+  const pts = [];
+  (stops || []).forEach((s, i, all) => {
+    if (s.lat == null || s.lon == null) return;
+    const end = i === 0 || i === all.length - 1;
+    pts.push([s.lat, s.lon]);
+    L.circleMarker([s.lat, s.lon], {
+      radius: end ? 9 : 6, color: '#0f7a5a', weight: 3, fillOpacity: 1,
+      fillColor: end ? '#c2410c' : '#fff'
+    }).bindTooltip(esc(s.station) + ' · ' + hmOf(s.time)).addTo(routeLayer);
+  });
+  if (pts.length > 1) {
+    L.polyline(pts, { color: '#0f7a5a', weight: 5 }).addTo(routeLayer);
+    map.fitBounds(pts, { padding: [40, 40] });
+  } else if (pts.length === 1) {
+    map.setView(pts[0], 12);
+  }
+}
+
+/* ---------- Affichage ---------- */
+function render() {
+  const nowSec = Date.now() / 1000;
+  const current = state.trains[state.sel] || state.trains.find(t => t.now);
+
+  document.getElementById('trains').innerHTML = state.trains.map((t, i) => `
+    <div class="it ${t.now ? 'now' : ''} ${state.sel === i ? 'sel' : ''}" onclick="sel(${i})">
+      <div class="t">${esc(t.h)}</div>
+      <div>
+        <div class="n">${esc(t.n)}</div>
+        <div class="s">${esc(t.r)}</div>
+        ${t.stops ? `<div class="s">${t.stops.length} arrêts</div>` : ''}
+        <div class="s" style="color:var(--em-d);font-weight:600">${t.scans || 0} scans · ${t.c170 || 0} C170</div>
+      </div>
+      <span class="pill2">${esc(t.role)}</span>
+    </div>`).join('') || '<div class="it"><div class="s">Aucun train pour ce jour</div></div>';
+
+  document.getElementById('incs').innerHTML = state.incidents.length
+    ? state.incidents.map(i => `
+      <div class="it"><div class="t">${esc(i.h)}</div>
+        <div><div class="n">${esc(i.t)}</div><div class="s">${esc(i.g)}${i.n ? ' · ' + esc(i.n) : ''}</div></div>
+        <span class="pill2 w">Noté</span></div>`).join('')
+    : '<div class="it"><div class="t">—</div><div><div class="n">Aucun incident</div><div class="s">Les incidents apparaîtront ici</div></div><span class="pill2 w">RAS</span></div>';
+
+  const tot = totals();
+  document.getElementById('counts').innerHTML =
+    `<div class="it"><div class="t">Total</div><div><div class="n">${tot.scans} scans</div><div class="s">Tous les trains</div></div><span class="pill2">${state.trains.length} trains</span></div>` +
+    `<div class="it"><div class="t">Total</div><div><div class="n">${tot.c170} C170</div><div class="s">Tous les trains</div></div><span class="pill2">${state.trains.length} trains</span></div>`;
+
+  // Prochain arrêt du train en cours (ou sélectionné)
+  const next = current && current.stops
+    ? current.stops.find(s => Number(s.time) > nowSec) : null;
+  document.getElementById('eta-stop').textContent = next ? next.station : (current ? current.r : 'Aucun train en cours');
+  document.getElementById('eta-sub').textContent = next
+    ? 'à ' + hmOf(next.time) + (current ? ' · ' + current.n : '')
+    : (current ? current.n + ' · ' + current.h : 'Encode un train ou importe ta fiche');
+
+  drawStops(current && current.stops);
+}
+
+function totals() {
+  return state.trains.reduce((a, t) => ({ scans: a.scans + (t.scans || 0), c170: a.c170 + (t.c170 || 0) }), { scans: 0, c170: 0 });
+}
+
+function sel(i) {
+  state.sel = state.sel === i ? null : i;
+  render();
+  toast(state.sel === null ? 'Aucun train sélectionné' : 'Scans ajoutés à ' + state.trains[i].n);
+}
+
+function scan(k) {
+  const t = state.trains[state.sel] || state.trains.find(x => x.now);
+  if (!t) { toast('Touche un train de la liste pour y ajouter le scan'); return; }
+  t[k] = (t[k] || 0) + 1;
+  render();
+}
+
+function openForm(id) {
+  ['addf', 'incf'].forEach(f => {
+    const el = document.getElementById(f);
+    el.classList.toggle('open', f === id && !el.classList.contains('open'));
+  });
+  const el = document.getElementById(id);
+  if (el.classList.contains('open')) el.scrollIntoView({ block: 'nearest' });
+}
+
+function seg(btn, view) {
+  document.querySelectorAll('.seg button').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  const month = view === 'mois';
+  document.getElementById('trains').classList.toggle('hide', month);
+  document.getElementById('monthBox').classList.toggle('hide', !month);
+  if (month) renderMonth();
+  if (view === 'semaine') toast('Vue semaine : bientôt');
+}
+
+function moveMonth(delta) {
+  const base = state.month || new Date();
+  state.month = new Date(base.getFullYear(), base.getMonth() + delta, 1);
+  state.day = null;
+  renderMonth();
+}
+
+function pickDay(key) {
+  state.day = key;
+  renderMonth();
+}
+
+function renderMonth() {
+  const box = document.getElementById('monthBox');
+  const base = state.month || new Date();
+  state.month = new Date(base.getFullYear(), base.getMonth(), 1);
+  const y = state.month.getFullYear(), m = state.month.getMonth();
+  const offset = (state.month.getDay() + 6) % 7;          // semaine qui commence le lundi
+  const days = new Date(y, m + 1, 0).getDate();
+
+  const byDay = {};
+  state.trains.forEach(t => {
+    if (!t.k) return;
+    const key = t.k.slice(0, 8);
+    (byDay[key] = byDay[key] || []).push(t);
+  });
+
+  let cells = '';
+  for (let i = 0; i < offset; i++) cells += '<div></div>';
+  for (let d = 1; d <= days; d++) {
+    const key = y + String(m + 1).padStart(2, '0') + String(d).padStart(2, '0');
+    const count = (byDay[key] || []).length;
+    const on = state.day === key;
+    cells += `<div onclick="pickDay('${key}')" style="padding:7px 0;border-radius:10px;cursor:pointer;border:1px solid var(--line);background:${on ? 'var(--em)' : (count ? 'var(--em-l)' : '#fff')};color:${on ? '#fff' : 'var(--ink)'};font-size:13px;font-weight:${count ? 700 : 400}">${d}${count ? '<div style="font-size:10px;color:' + (on ? '#fff' : 'var(--em-d)') + '">' + count + '</div>' : ''}</div>`;
+  }
+
+  const dayList = state.day
+    ? (byDay[state.day] || []).map(t => `<div class="it"><div class="t">${esc(t.h)}</div><div><div class="n">${esc(t.n)}</div><div class="s">${esc(t.r)}</div></div><span class="pill2">${esc(t.role)}</span></div>`).join('') || '<div class="it"><div class="s">Aucun service ce jour-là</div></div>'
+    : '<div class="it"><div class="s">Touche un jour pour voir ses services</div></div>';
+
+  const title = state.month.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' });
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0">
+      <button class="mini" onclick="moveMonth(-1)">‹</button>
+      <b style="text-transform:capitalize">${esc(title)}</b>
+      <button class="mini" onclick="moveMonth(1)">›</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:11px;color:var(--mute);text-align:center">
+      ${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => '<div>' + x + '</div>').join('')}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:4px">${cells}</div>
+    <div class="sec">Services du jour</div>
+    <div class="list">${dayList}</div>`;
+}
+
+function segOld(btn) {
+  document.querySelectorAll('.seg button').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  if (btn.textContent !== 'Jour') toast('Vue ' + btn.textContent.toLowerCase() + ' : bientôt');
+}
+
+/* ---------- Encodage ---------- */
+async function lookupTrain() {
+  const id = document.getElementById('a-n').value.trim().toUpperCase().replace(/\s+/g, '');
+  const box = document.getElementById('stops');
+  if (!id) return;
+  box.textContent = 'Recherche des gares…';
+  try {
+    const res = await fetch('https://api.irail.be/vehicle/?id=BE.NMBS.' + encodeURIComponent(id) + '&format=json&lang=fr');
+    const j = await res.json();
+    const stops = [].concat((j.stops && j.stops.stop) || []);
+    if (!stops.length) { box.textContent = 'Aucune gare trouvée pour ' + id; pendingStops = null; return; }
+    pendingStops = stops.map(s => ({
+      station: s.station || (s.stationinfo && s.stationinfo.standardname) || '',
+      time: s.time,
+      platform: s.platform,
+      lat: s.stationinfo ? Number(s.stationinfo.locationY) : null,
+      lon: s.stationinfo ? Number(s.stationinfo.locationX) : null
+    }));
+    document.getElementById('a-r').value = pendingStops[0].station + ' → ' + pendingStops[pendingStops.length - 1].station;
+    box.innerHTML = pendingStops.map(s => `<label><input type="checkbox" checked>${esc(s.station)} <span style="color:var(--mute)">${hmOf(s.time)}${s.platform ? ' · voie ' + esc(s.platform) : ''}</span></label>`).join('');
+  } catch (e) {
+    pendingStops = null;
+    box.textContent = 'Impossible de charger ' + id + ' (réseau ou iRail). Saisis le trajet à la main.';
+  }
+}
+
+function addTrain() {
+  const n = document.getElementById('a-n').value.trim();
+  if (!n) { toast('Indique le numéro du train'); return; }
+  const found = pendingStops || [];
+  const h = document.getElementById('a-h').value || (found[0] ? hmOf(found[0].time) : '--:--');
+  state.trains.push({
+    h, n,
+    r: document.getElementById('a-r').value.trim(),
+    role: document.getElementById('a-role').value,
+    stops: found.length ? found : null,
+    scans: 0, c170: 0
+  });
+  state.trains.sort((a, b) => a.h.localeCompare(b.h));
+  ['a-n', 'a-r', 'a-h'].forEach(i => document.getElementById(i).value = '');
+  document.getElementById('stops').textContent = '';
+  pendingStops = null;
+  document.getElementById('addf').classList.remove('open');
+  render();
+  toast('Train ajouté');
+}
+
+function addInc() {
+  state.incidents.push({
+    h: new Date().toTimeString().slice(0, 5),
+    t: document.getElementById('i-t').value,
+    g: document.getElementById('i-g').value.trim() || 'Lieu non précisé',
+    n: document.getElementById('i-n').value.trim()
+  });
+  document.getElementById('i-g').value = '';
+  document.getElementById('i-n').value = '';
+  document.getElementById('incf').classList.remove('open');
+  render();
+  toast('Incident enregistré');
+}
+
+/* ---------- Import ---------- */
+function parseIcsOld(txt) {
+  txt = txt.replace(/\r?\n[ \t]/g, '');
+  const evs = txt.split('BEGIN:VEVENT').slice(1);
+  evs.forEach(e => {
+    const g = k => { const m = e.match(new RegExp('^' + k + '[^:\\r\\n]*:(.*)$', 'm')); return m ? m[1].trim() : ''; };
+    const d = g('DTSTART');
+    const h = d.length >= 13 ? d.slice(9, 11) + ':' + d.slice(11, 13) : '--:--';
+    const sum = g('SUMMARY');
+    const m = (sum + ' ' + g('DESCRIPTION')).match(/\b(ICE|IC|EC|IR|TGV|L|S|P|T)\s?\d{2,5}\b/i);
+    state.trains.push({
+      h, n: m ? m[0].replace(/\s/g, '').toUpperCase() : (sum || 'Service'),
+      r: g('LOCATION') || '', role: 'Importé', scans: 0, c170: 0
+    });
+  });
+  state.trains.sort((a, b) => a.h.localeCompare(b.h));
+  render();
+  toast(evs.length + ' événement(s) importé(s)');
+}
+
+function parseIcs(txt) {
+  // Fonctionne aussi quand tout le texte est sur une seule ligne
+  const flat = txt.replace(/\r?\n[ \t]?/g, ' ');
+  const blocks = flat.split('BEGIN:VEVENT').slice(1);
+  blocks.forEach(b => {
+    const ev = b.split('END:VEVENT')[0];
+    const ds = ev.match(/DTSTART[^:\s]*:(\d{8})T?(\d{4})?/);
+    if (!ds) return;
+    const day = ds[1];
+    const hh = ds[2] || '0000';
+    const h = hh.slice(0, 2) + ':' + hh.slice(2, 4);
+    const dd = day.slice(6, 8) + '/' + day.slice(4, 6);
+    const sumM = ev.match(/SUMMARY:(.*?)(?=\s(?:DESCRIPTION|LOCATION|UID|URL|DTEND|DTSTART):|$)/);
+    const sum = sumM ? sumM[1].trim() : '';
+    const bracket = sum.match(/\[([^\]]+)\]/);
+    const range = sum.match(/\((\d{2}:\d{2}-\d{2}:\d{2})\)/);
+    const n = bracket ? bracket[1].trim() : (sum || 'Service');
+    const role = /^ti?co/i.test(sum) ? 'Tico' : (/^assist/i.test(sum) ? 'Assist' : 'Service');
+    state.trains.push({
+      h, k: day + hh, n,
+      r: dd + (range ? ' · ' + range[1] : ''),
+      role, scans: 0, c170: 0, stops: null
+    });
+  });
+  state.trains.sort((a, b) => (a.k || a.h).localeCompare(b.k || b.h));
+  render();
+  toast(state.trains.filter(t => t.k).length + ' service(s) dans le calendrier');
+}
+
+async function importPdf(file) {
+  try {
+    const data = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjsLib.getDocument({ data }).promise;
+    const lines = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const tc = await (await pdf.getPage(p)).getTextContent();
+      const rows = {};
+      tc.items.forEach(it => { const y = Math.round(it.transform[5] / 3) * 3; (rows[y] = rows[y] || []).push({ x: it.transform[4], s: it.str }); });
+      Object.keys(rows).sort((a, b) => b - a).forEach(y => lines.push(rows[y].sort((a, b) => a.x - b.x).map(o => o.s).join(' ').replace(/\s+/g, ' ').trim()));
+    }
+    let role = 'Service', added = 0;
+    lines.forEach(l => {
+      if (/Chef de bord/i.test(l)) role = 'Chef de bord';
+      else if (/\bAssist/i.test(l)) role = 'Assist';
+      else if (/\bTico/i.test(l)) role = 'Tico';
+      const m = l.match(/^(\d{4})\s+(.+?)\s*\.*\s*(\d{1,2}:\d{2})\b/);
+      if (m) { state.trains.push({ h: m[3].padStart(5, '0'), n: m[1], r: m[2].replace(/\.+$/, '').trim(), role, scans: 0, c170: 0 }); added++; }
+    });
+    state.trains.sort((a, b) => a.h.localeCompare(b.h));
+    render();
+    toast(added + ' train(s) lu(s) dans la fiche');
+  } catch (e) {
+    toast('PDF non lu : ' + e.message);
+  }
+}
+
+function importFile(file) {
+  if (!file) return;
+  if (/\.pdf$/i.test(file.name)) { importPdf(file); return; }
+  const r = new FileReader();
+  r.onload = () => parseIcs(r.result);
+  r.readAsText(file);
+}
+
+function importPaste() {
+  const txt = document.getElementById('ics-paste').value.trim();
+  if (!txt) { toast('Colle d\'abord le contenu du calendrier'); return; }
+  if (!/BEGIN:VEVENT/i.test(txt)) { toast('Ce texte ne contient pas d\'événements. Recopie la page complète.'); return; }
+  parseIcs(txt);
+  document.getElementById('ics-paste').value = '';
+}
+
+async function importUrl() {
+  const u = document.getElementById('ics-url').value.trim();
+  if (!u) { toast('Colle le lien du calendrier'); return; }
+  try {
+    const r = await fetch(u);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    parseIcs(await r.text());
+  } catch (e) {
+    toast('Lien bloqué par le navigateur. Ouvre-le, enregistre le .ics, puis importe le fichier.');
+  }
+}
+
+/* ---------- Divers ---------- */
+function toast(t) {
+  const e = document.getElementById('toast');
+  e.textContent = t;
+  e.classList.add('show');
+  clearTimeout(window._t);
+  window._t = setTimeout(() => e.classList.remove('show'), 1800);
+}
+
+render();
+</script>
+</body>
+</html>
